@@ -165,9 +165,13 @@ class DesktopApi:
         if not self.window:
             return
 
+        # ensure_ascii=True намеренно: pywebview (GTK/WebKit2) передаёт в
+        # evaluate_javascript длину скрипта в символах, а WebKit ждёт в байтах.
+        # При кириллице в payload скрипт обрезается ("Unexpected end of script").
+        # ASCII-кодирование (\uXXXX) делает len в символах == len в байтах.
         script = (
             "window.desktopApp && window.desktopApp.onBackendEvent("
-            f"{json.dumps(payload, ensure_ascii=False)}"
+            f"{json.dumps(payload)}"
             ");"
         )
         self.window.evaluate_js(script)
