@@ -1,0 +1,9 @@
+# Зависимости для Ubuntu/Linux.
+# Базовые пакеты + GTK-backend для pywebview (WebKitGTK).
+# ВАЖНО: сначала установите системные пакеты — ./install-deps.sh,
+# иначе PyGObject не соберётся.
+-r ../requirements.txt
+# PyGObject 3.52+ требует girepository-2.0; на Ubuntu 24.04 install-deps.sh
+# ставит libgirepository1.0-dev, поэтому пинуем последнюю ветку под 1.0.
+PyGObject>=3.40,<3.52
+pycairo>=1.20

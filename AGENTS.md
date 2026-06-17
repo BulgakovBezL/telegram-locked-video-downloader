@@ -4,36 +4,44 @@
 
 ## Что это
 
-Локальное **Windows desktop-приложение** для скачивания медиа и текста из приватных/закрытых каналов и групп Telegram, **включая каналы с защитой контента** (`has_protected_content`). Работает от имени пользовательского аккаунта через MTProto.
+Локальное **кроссплатформенное desktop-приложение** (Windows + Ubuntu/Linux) для скачивания медиа и текста из приватных/закрытых каналов и групп Telegram, **включая каналы с защитой контента** (`has_protected_content`). Работает от имени пользовательского аккаунта через MTProto.
 
 Не бот, не сервер, не веб-приложение. Один пользователь, одна машина, локальная сессия.
 
 ## Стек
 
-- **Python 3.13** (venv в `venv/`, см. `tgcrypto.cp313-win_amd64.pyd`)
+- **Python 3.x** (venv в `venv/`)
 - **Pyrogram** + **tgcrypto** — MTProto-клиент
-- **pywebview** — нативное окно + WebView2, UI на HTML/JS внутри
-- **PyInstaller** — сборка в onefile `.exe` (`src/build.ps1`)
-- **Windows-only**. Нужен WebView2 Runtime. Кода под другие ОС нет.
+- **pywebview** — нативное окно, UI на HTML/JS внутри. Backend: WebView2 (Windows) / WebKitGTK (Linux)
+- **PyInstaller** — сборка onefile: `.exe` (`src/windows/build.ps1`) / ELF (`src/ubuntu/build.sh`)
+- **Кроссплатформенно**: единое ядро в `tg_downloader/`, платформенное — в пакетах `src/windows/` и `src/ubuntu/`, выбор в рантайме через `tg_downloader/platform_runtime.py`.
 
 ## Структура
 
 ```
-src/                      весь код, UI, assets, build-скрипт
+src/                      общее ядро, UI, assets, точки входа
   app.py                  точка входа GUI (pywebview + js_api)
   dl.py                   CLI fallback + первичная авторизация
   tg-downloader.html      весь фронтенд (UI + JS-логика)
   assets/fonts/           шрифты Geist
-  build.ps1               сборка PyInstaller
   run_with_platform_workaround.py   раннер модулей с патчем (для build)
   sitecustomize.py        авто-применение патча при старте интерпретатора
-  tg_downloader/          ядро (пакет)
+  tg_downloader/          ядро (пакет, кроссплатформенное)
     __init__.py           публичный фасад
     config.py             AppConfig, парсинг .env и settings.json
     downloader.py         вся логика скачивания (async ядро)
-    platform_compat.py    CRITICAL: monkey-patch platform.* под Windows
+    platform_runtime.py   диспетчер: выбирает windows/ или ubuntu/ по os.name
+    platform_compat.py    обратно-совместимый шим над platform_runtime
     runtime.py            резолв путей source vs frozen
+  windows/                Windows-специфичный пакет + скрипты
+    platform_support.py   monkey-patch platform.*, sanitize, system_version
+    build.ps1 run.ps1 requirements.txt
+  ubuntu/                 Linux-специфичный пакет + скрипты
+    platform_support.py   no-op patch, POSIX sanitize, system_version
+    build.sh run.sh install-deps.sh requirements.txt
 ```
+
+Платформенные пакеты `windows`/`ubuntu` — top-level (импортируются как `from windows import ...`), т.к. `src/` на `sys.path` и в source-, и в frozen-режиме.
 
 ## Где лежат runtime-файлы (ВАЖНО)
 
@@ -59,34 +67,42 @@ src/                      весь код, UI, assets, build-скрипт
 - chat_id перебирается в трёх вариантах (с `-100`, без префикса, с минусом) и в `get_dialogs()`, и в `get_messages()` — Telegram капризен к формату id.
 - Поддержка медиа-групп (`get_media_group`), всех типов медиа из `DOWNLOADABLE_MEDIA_KINDS`.
 - Текст сообщения сохраняется рядом как `.md` (рендер `pyrogram` markdown с защитой от падения на `entities is None`).
-- Имена файлов санируются под Windows (`sanitize_file_name`: запретные символы и имена `CON/PRN/...`), коллизии разводятся через `make_unique_file_path`.
+- Имена файлов санируются платформенно (`platform_runtime.sanitize_file_name` → `windows`/`ubuntu`): Windows — строгие правила NTFS (`<>:"/\|?*`, имена `CON/PRN/...`), Linux — POSIX (запрещён только `/` и управляющие). Коллизии разводятся через `make_unique_file_path`.
 
 ## Запуск (разработка)
 
 ```powershell
-# GUI (без консоли)
-.\venv\Scripts\pythonw.exe .\src\app.py
-
-# GUI с stdout/stderr для отладки
-.\venv\Scripts\python.exe .\src\app.py
-
-# CLI fallback
-.\venv\Scripts\python.exe .\src\dl.py "https://t.me/c/2436145883/51"
+# Windows GUI (без консоли)
+.\src\windows\run.ps1                          # либо .\venv\Scripts\pythonw.exe .\src\app.py
+.\venv\Scripts\python.exe .\src\app.py         # с stdout/stderr для отладки
 ```
 
-Зависимости: `pip install -r .\src\requirements.txt`.
+```bash
+# Linux GUI
+./src/ubuntu/run.sh                            # либо ./venv/bin/python src/app.py
+
+# CLI fallback (обе ОС)
+python src/dl.py "https://t.me/c/2436145883/51"
+```
+
+Зависимости: `pip install -r src/windows/requirements.txt` (Windows) или `pip install -r src/ubuntu/requirements.txt` (Linux, перед этим `./src/ubuntu/install-deps.sh`).
 
 ## Сборка
 
 ```powershell
-.\src\build.ps1
+.\src\windows\build.ps1     # Windows → dist\tg-downloader.exe
+```
+```bash
+./src/ubuntu/build.sh       # Linux → dist/tg-downloader (ELF)
 ```
 
-PyInstaller onefile/windowed. Кладёт в `dist/`: `tg-downloader.exe`, плюс копирует `.env`/`settings.json`/`*.session` из корня. Сборка идёт через `run_with_platform_workaround.py`, иначе PyInstaller-процесс падает на тех же platform-вызовах (см. ниже).
+PyInstaller onefile. Кладёт в `dist/` бинарь, плюс копирует `.env`/`settings.json`/`*.session` из корня. Сборка идёт через `run_with_platform_workaround.py`, иначе PyInstaller-процесс падает на тех же platform-вызовах (см. ниже). Оба пакета (`windows`, `ubuntu`) подтягиваются через `--hidden-import`, чтобы диспетчер находил нужный в frozen-режиме.
 
 ## CRITICAL: platform workaround
 
-`platform_compat.py` патчит `platform.system/release/version/win32_ver/machine/processor/uname` на чтение из `sys.getwindowsversion()` и env. Причина: в `--windowed` frozen-сборке без консоли стандартные `platform.*` вызовы (дёргающие subprocess) падают, и `pyrogram` не стартует.
+Реализация патча — в `windows/platform_support.py` (`apply_platform_workaround`); `ubuntu/platform_support.py` даёт no-op. Выбор делает `tg_downloader/platform_runtime.py`, а `platform_compat.py` остался тонким обратно-совместимым шимом (`apply_windows_platform_workaround`).
+
+Патч переопределяет `platform.system/release/version/win32_ver/machine/processor/uname` на чтение из `sys.getwindowsversion()` и env. Причина: в `--windowed` frozen-сборке под Windows без консоли стандартные `platform.*` вызовы (дёргающие subprocess) падают, и `pyrogram` не стартует.
 
 Патч применяется в **нескольких точках намеренно** — `app.py` (на старте), `downloader.py` (перед импортом `pyrogram`), `sitecustomize.py`, `run_with_platform_workaround.py`. Он идемпотентен (`_PATCHED`). **Не удалять и не «упрощать» дублирование** — каждая точка закрывает свой сценарий запуска (GUI / frozen / build / интерпретатор).
 

@@ -5,11 +5,14 @@ from pathlib import Path
 from typing import Any, Callable
 import asyncio
 import os
-import platform
 import re
 
 from .config import AppConfig
-from .platform_compat import apply_windows_platform_workaround, get_windows_release
+from .platform_runtime import (
+    apply_platform_workaround,
+    pyrogram_system_version,
+    sanitize_file_name,
+)
 
 
 class DownloadError(RuntimeError):
@@ -44,16 +47,6 @@ MEDIA_TYPE_DEFAULTS = {
 
 TEXT_FILE_EXT = ".md"
 
-WINDOWS_RESERVED_CHARS = '<>:"/\\|?*'
-WINDOWS_RESERVED_NAMES = {
-    "CON",
-    "PRN",
-    "AUX",
-    "NUL",
-    *(f"COM{number}" for number in range(1, 10)),
-    *(f"LPT{number}" for number in range(1, 10)),
-}
-
 
 @dataclass(frozen=True)
 class DownloadRequest:
@@ -66,6 +59,7 @@ def download_media(
     config: AppConfig,
     request: DownloadRequest,
     event_callback: EventCallback | None = None,
+    allow_interactive_login: bool = False,
 ) -> dict[str, Any]:
     config.require_credentials()
 
@@ -73,7 +67,10 @@ def download_media(
     if not link:
         raise DownloadError("Ссылка пустая.")
 
-    if not config.session_file_path.exists():
+    # GUI не умеет интерактивно вводить телефон/код, поэтому без готовой сессии
+    # сразу отказываемся. CLI (allow_interactive_login=True) доходит до
+    # Client.start(), который проводит первый вход и создаёт сессию.
+    if not allow_interactive_login and not config.session_file_path.exists():
         raise DownloadError(
             "Файл сессии Telegram не найден. Для первого входа пока нужен один запуск CLI."
         )
@@ -521,22 +518,6 @@ def write_message_text(content: str, file_path: Path) -> None:
     file_path.write_text(text, encoding="utf-8")
 
 
-def sanitize_file_name(file_name: str) -> str:
-    clean_name = Path(file_name).name.strip()
-    clean_name = "".join(
-        "_" if char in WINDOWS_RESERVED_CHARS or ord(char) < 32 else char
-        for char in clean_name
-    ).rstrip(" .")
-
-    if not clean_name:
-        clean_name = "telegram-media"
-
-    if Path(clean_name).stem.upper() in WINDOWS_RESERVED_NAMES:
-        clean_name = f"_{clean_name}"
-
-    return clean_name
-
-
 def make_unique_file_path(file_path: Path, used_file_paths: set[str]) -> Path:
     candidate = file_path
     counter = 2
@@ -586,7 +567,7 @@ def emit(event_callback: EventCallback | None, **payload) -> None:
 
 
 def import_pyrogram_client() -> PyrogramClient:
-    apply_windows_platform_workaround()
+    apply_platform_workaround()
 
     from pyrogram import Client
 
@@ -594,7 +575,4 @@ def import_pyrogram_client() -> PyrogramClient:
 
 
 def get_pyrogram_system_version() -> str:
-    if os.name == "nt":
-        return f"Windows {get_windows_release()}"
-
-    return f"{platform.system()} {platform.release()}"
+    return pyrogram_system_version()

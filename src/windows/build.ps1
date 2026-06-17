@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
-$srcRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$buildScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$srcRoot = Split-Path -Parent $buildScriptDir
 $projectRoot = Split-Path -Parent $srcRoot
 Set-Location $srcRoot
 
@@ -64,6 +65,9 @@ Invoke-PythonModuleWithWorkaround PyInstaller.__main__ `
   --workpath (Join-Path $buildDir 'work') `
   --specpath $buildDir `
   --name tg-downloader `
+  --paths $srcRoot `
+  --hidden-import windows.platform_support `
+  --hidden-import ubuntu.platform_support `
   --add-data "$srcRoot\\tg-downloader.html;." `
   --add-data "$srcRoot\\assets;assets" `
   (Join-Path $srcRoot 'app.py')
