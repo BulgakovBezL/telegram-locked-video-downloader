@@ -1,0 +1,13 @@
+.env
+settings.json
+build/
+dist/
+__pycache__/
+*.session
+*.session-journal
+*.spec
+*.pyc
+
+# Runtime artifacts / output
+downloads/
+*.log

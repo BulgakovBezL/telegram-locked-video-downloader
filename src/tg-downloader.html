@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tg-video-downloader</title>
+  <style>
+    @font-face {
+      font-family: 'Geist';
+      src: url('./assets/fonts/Geist-Regular.ttf') format('truetype');
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Geist';
+      src: url('./assets/fonts/Geist-Medium.ttf') format('truetype');
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Geist';
+      src: url('./assets/fonts/Geist-SemiBold.ttf') format('truetype');
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Geist Mono';
+      src: url('./assets/fonts/GeistMono-Regular.ttf') format('truetype');
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-stage: oklch(0.94 0.005 70);
+      --paper: oklch(0.995 0.003 70);
+      --ink: oklch(0.22 0.010 55);
+      --ink-2: oklch(0.48 0.008 55);
+      --ink-3: oklch(0.68 0.006 55);
+      --rule: oklch(0.90 0.006 70);
+      --rule-2: oklch(0.85 0.006 70);
+      --field: oklch(0.97 0.004 70);
+      --accent: oklch(0.55 0.14 52);
+      --accent-d: oklch(0.48 0.13 52);
+      --ok: oklch(0.48 0.12 150);
+      --err: oklch(0.55 0.18 25);
+      --radius-window: 14px;
+      --radius-input: 7px;
+      --titlebar-height: 38px;
+      --log-panel-height: 148px;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background: var(--paper);
+      font-family: 'Geist', system-ui, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .shell {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      background: var(--paper);
+      border-radius: var(--radius-window);
+      position: relative;
+      border: none;
+      overflow: hidden;
+      box-shadow:
+        0 1px 2px oklch(0.18 0.01 55 / 0.10),
+        0 10px 24px oklch(0.18 0.01 55 / 0.12),
+        0 28px 60px oklch(0.18 0.01 55 / 0.12);
+      animation: in 0.25s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+    }
+
+    @keyframes in {
+      from {
+        opacity: 0;
+        transform: scale(0.985);
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .window-top {
+      height: var(--titlebar-height);
+      position: relative;
+      user-select: none;
+    }
+
+    .close {
+      position: absolute;
+      top: 7px;
+      right: 9px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-3);
+      transition: background 0.15s, color 0.15s, transform 0.15s;
+      z-index: 10;
+    }
+
+    .close:hover {
+      background: oklch(0.92 0.01 25 / 0.9);
+      color: var(--err);
+      transform: scale(1.03);
+    }
+
+    .content {
+      padding: 0 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--field);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-input);
+      padding: 9px 11px;
+      font-family: 'Geist', sans-serif;
+      font-size: 13px;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    input[type="text"]::placeholder {
+      color: var(--ink-3);
+      font-weight: 400;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      background: var(--paper);
+      box-shadow: 0 0 0 3px oklch(0.55 0.14 52 / 0.12);
+    }
+
+    .input-primary-wrap {
+      position: relative;
+    }
+
+    .input-primary-wrap .ico {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-3);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .input-primary {
+      padding-left: 34px !important;
+    }
+
+    .row-opts {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 7px;
+    }
+
+    .field-with-action {
+      position: relative;
+    }
+
+    .field-with-action input {
+      padding-right: 38px;
+    }
+
+    .btn-browse {
+      position: absolute;
+      top: 50%;
+      right: 6px;
+      transform: translateY(-50%);
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .btn-browse:hover:not(:disabled) {
+      background: oklch(0.93 0.01 70);
+      color: var(--ink);
+    }
+
+    .btn-browse:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-download {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-input);
+      padding: 9px 16px;
+      font-family: 'Geist', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.15s, transform 0.1s, opacity 0.15s;
+      letter-spacing: 0.01em;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .btn-download:hover:not(:disabled) {
+      background: var(--accent-d);
+    }
+
+    .btn-download:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-download:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .btn-download.loading {
+      pointer-events: none;
+    }
+
+    .log {
+      margin: 0 -14px -14px;
+      padding: 0 14px;
+      background: var(--paper);
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease;
+    }
+
+    .log.visible {
+      max-height: var(--log-panel-height);
+    }
+
+    .log-inner {
+      padding: 10px 0 12px;
+    }
+
+    .progress {
+      height: 2px;
+      background: var(--rule);
+      border-radius: 1px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .progress.visible {
+      opacity: 1;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.15s ease;
+    }
+
+    .stream {
+      font-family: 'Geist Mono', ui-monospace, monospace;
+      font-size: 11px;
+      line-height: 1.7;
+      max-height: 122px;
+      overflow-y: auto;
+      color: var(--ink-2);
+    }
+
+    .stream::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    .stream::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .stream::-webkit-scrollbar-thumb {
+      background: var(--rule-2);
+      border-radius: 2px;
+    }
+
+    .entry {
+      animation: slideIn 0.12s ease both;
+      word-break: break-word;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .entry.info {
+      color: var(--ink-2);
+    }
+
+    .entry.ok {
+      color: var(--ok);
+    }
+
+    .entry.err {
+      color: var(--err);
+    }
+
+    .entry .ts {
+      color: var(--ink-3);
+      margin-right: 6px;
+    }
+
+    .spin {
+      width: 12px;
+      height: 12px;
+      border: 2px solid oklch(1 0 0 / 0.3);
+      border-top-color: var(--paper);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="shell" id="shell">
+    <div class="window-top pywebview-drag-region"></div>
+
+    <button class="close" id="btnClose" aria-label="Close">
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+        <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div class="content">
+      <div class="input-primary-wrap">
+        <span class="ico">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path d="M10.5 8.5l3-3a3.536 3.536 0 00-5-5l-3 3m-3 3l-3 3a3.536 3.536 0 005 5l3-3m-1-4l4-4"
+              stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </span>
+        <input type="text" class="input-primary" id="link" placeholder="Ссылка на сообщение *" autocomplete="off"
+          spellcheck="false" autofocus>
+      </div>
+
+      <div class="row-opts">
+        <div class="field-with-action">
+          <input type="text" id="folder" placeholder="Папка" autocomplete="off" spellcheck="false">
+          <button class="btn-browse" id="btnBrowse" type="button" aria-label="Выбрать папку">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M2 4.5A1.5 1.5 0 013.5 3h2.18a1.5 1.5 0 011.06.44l.82.81a1.5 1.5 0 001.06.44H12.5A1.5 1.5 0 0114 6.5v5A1.5 1.5 0 0112.5 13h-9A1.5 1.5 0 012 11.5v-7z"
+                stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+        <input type="text" id="filename" placeholder="Имя файла" autocomplete="off" spellcheck="false">
+      </div>
+
+      <button class="btn-download" id="btnRun" disabled>
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+          <path d="M8 2v8m0 0l-3-3m3 3l3-3M2.5 11.5v1a1 1 0 001 1h9a1 1 0 001-1v-1" stroke="currentColor"
+            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span id="btnLabel">Скачать</span>
+      </button>
+
+      <div class="log" id="log">
+        <div class="log-inner">
+          <div class="progress" id="progress">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="stream" id="stream"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    const linkIn = $('link');
+    const folderIn = $('folder');
+    const fnameIn = $('filename');
+    const btnRun = $('btnRun');
+    const btnBrowse = $('btnBrowse');
+    const btnLabel = $('btnLabel');
+    const logEl = $('log');
+    const streamEl = $('stream');
+    const progress = $('progress');
+    const progressFill = $('progressFill');
+
+    const state = {
+      backendReady: false,
+      running: false,
+      initialized: false,
+      logVisible: false,
+    };
+
+    window.desktopApp = {
+      onBackendEvent(event) {
+        if (!event || typeof event !== 'object') return;
+
+        if (event.kind === 'log') {
+          emit(event.level || 'info', event.message || '');
+          return;
+        }
+
+        if (event.kind === 'progress') {
+          ensureLogVisible();
+          progress.classList.add('visible');
+          progressFill.style.width = `${Math.max(0, Math.min(100, event.percent || 0))}%`;
+          return;
+        }
+
+        if (event.kind === 'result') {
+          if (event.status === 'error') {
+            emit('err', event.message || 'Неизвестная ошибка');
+          }
+          return;
+        }
+
+        if (event.kind === 'lifecycle') {
+          if (event.state === 'started') {
+            state.running = true;
+            progress.classList.add('visible');
+            progressFill.style.width = '0%';
+            btnRun.classList.add('loading');
+            btnLabel.innerHTML = '<div class="spin"></div>';
+            updateButtonState();
+          }
+
+          if (event.state === 'finished') {
+            state.running = false;
+            btnRun.classList.remove('loading');
+            btnLabel.textContent = 'Скачать';
+            updateButtonState();
+          }
+        }
+      },
+    };
+
+    linkIn.addEventListener('input', updateButtonState);
+
+    $('btnClose').addEventListener('click', async () => {
+      if (window.pywebview?.api?.close_app) {
+        await window.pywebview.api.close_app();
+        return;
+      }
+
+      $('shell').style.animation = 'out 0.2s ease forwards';
+    });
+
+    const closeAnim = document.createElement('style');
+    closeAnim.textContent = '@keyframes out { to { opacity:0; transform: scale(0.97); } }';
+    document.head.appendChild(closeAnim);
+
+    btnRun.addEventListener('click', run);
+    btnBrowse.addEventListener('click', pickFolder);
+
+    document.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !btnRun.disabled) {
+        run();
+      }
+    });
+
+    window.addEventListener('pywebviewready', initBackend);
+    window.addEventListener('load', warnIfStandalone);
+
+    function warnIfStandalone() {
+      setTimeout(() => {
+        if (state.initialized || window.pywebview?.api) return;
+        emit('err', 'Этот интерфейс нужно запускать через app.py, а не напрямую в браузере.');
+        updateButtonState();
+      }, 1500);
+    }
+
+    async function initBackend() {
+      try {
+        const initialState = await window.pywebview.api.get_initial_state();
+        state.backendReady = true;
+        state.initialized = true;
+        folderIn.value = initialState.downloadDir || '';
+        updateButtonState();
+
+        if (!initialState.configured) {
+          emit('err', `Заполни .env: ${initialState.envPath}`);
+        }
+
+        if (!initialState.sessionExists) {
+          emit('err', `Сессия Telegram не найдена: ${initialState.sessionPath}`);
+        }
+      } catch (error) {
+        emit('err', `Не удалось инициализировать backend: ${stringifyError(error)}`);
+      }
+    }
+
+    async function pickFolder() {
+      if (!state.backendReady || state.running) return;
+
+      try {
+        const result = await window.pywebview.api.select_folder(folderIn.value.trim());
+        if (!result?.cancelled && result?.path) {
+          folderIn.value = result.path;
+        }
+      } catch (error) {
+        emit('err', `Не удалось открыть диалог выбора папки: ${stringifyError(error)}`);
+      }
+    }
+
+    async function run() {
+      if (state.running || !state.backendReady) return;
+
+      const payload = {
+        link: linkIn.value.trim(),
+        folder: folderIn.value.trim(),
+        filename: fnameIn.value.trim(),
+      };
+
+      resetLogForRun();
+      progressFill.style.width = '0%';
+
+      try {
+        await window.pywebview.api.start_download(payload);
+      } catch (error) {
+        emit('err', stringifyError(error));
+      }
+    }
+
+    function updateButtonState() {
+      btnRun.disabled = !state.backendReady || state.running || !linkIn.value.trim();
+      btnBrowse.disabled = !state.backendReady || state.running;
+    }
+
+    function resetLogForRun() {
+      streamEl.innerHTML = '';
+      progressFill.style.width = '0%';
+      if (state.logVisible) {
+        progress.classList.remove('visible');
+      }
+    }
+
+    function emit(type, msg) {
+      ensureLogVisible();
+      const line = document.createElement('div');
+      line.className = `entry ${type}`;
+      line.innerHTML = `<span class="ts">${ts()}</span>${escapeHtml(msg)}`;
+      streamEl.appendChild(line);
+      streamEl.scrollTop = streamEl.scrollHeight;
+    }
+
+    function ensureLogVisible() {
+      if (state.logVisible) return;
+
+      state.logVisible = true;
+      logEl.classList.add('visible');
+
+      if (window.pywebview?.api?.show_log_panel) {
+        window.pywebview.api.show_log_panel().catch(() => { });
+      }
+    }
+
+    function ts() {
+      const date = new Date();
+      return [date.getHours(), date.getMinutes(), date.getSeconds()]
+        .map(value => String(value).padStart(2, '0'))
+        .join(':');
+    }
+
+    function stringifyError(error) {
+      if (!error) return 'Неизвестная ошибка';
+      if (typeof error === 'string') return error;
+      if (typeof error.message === 'string') return error.message;
+      return JSON.stringify(error);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+  </script>
+</body>
+
+</html>
