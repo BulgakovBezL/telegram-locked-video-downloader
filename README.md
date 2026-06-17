@@ -2,10 +2,14 @@
 
 Локальное desktop-приложение для скачивания медиафайлов из закрытых/приватных каналов и групп Telegram, включая каналы с защитой контента (`has_protected_content`).
 
+Работает под **Windows** и **Ubuntu/Linux** из единой кодовой базы. Платформо-зависимые части вынесены в пакеты `src/windows/` и `src/ubuntu/`; нужный выбирается автоматически на старте.
+
 ## Структура
 
-- `src/` — весь код, HTML, assets и build-скрипт
-- `dist/` — готовый `exe` и runtime-конфиги после сборки
+- `src/` — общее ядро (`tg_downloader/`), HTML, assets, точки входа
+- `src/windows/` — Windows-специфичный код + скрипты (`build.ps1`, `run.ps1`, `requirements.txt`)
+- `src/ubuntu/` — Linux-специфичный код + скрипты (`build.sh`, `run.sh`, `install-deps.sh`, `requirements.txt`)
+- `dist/` — готовый бинарь и runtime-конфиги после сборки
 - `.env` — `API_ID`, `API_HASH`, имя session-файла
 - `settings.json` — пользовательские настройки
 - `my_session.session` — Telegram session
@@ -13,12 +17,14 @@
 
 ## Требования
 
-- Windows
-- Python
-- WebView2 Runtime
+- Windows **или** Ubuntu/Linux
+- Python 3.x
+- Windows: WebView2 Runtime; Linux: WebKitGTK (ставит `src/ubuntu/install-deps.sh`)
 - Telegram API credentials ([получить здесь](https://my.telegram.org/apps))
 
 ## Установка
+
+### Windows
 
 ```powershell
 cd E:\Develop\telegram-locked-video-downloader
@@ -26,7 +32,21 @@ cd E:\Develop\telegram-locked-video-downloader
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 
-pip install -r .\src\requirements.txt
+pip install -r .\src\windows\requirements.txt
+```
+
+### Ubuntu/Linux
+
+```bash
+cd ~/telegram-locked-video-downloader
+
+# Системные пакеты (WebKitGTK + сборочные инструменты)
+./src/ubuntu/install-deps.sh
+
+python3 -m venv venv
+source venv/bin/activate
+
+pip install -r src/ubuntu/requirements.txt
 ```
 
 ## Настройка `.env`
@@ -44,10 +64,13 @@ DEFAULT_DOWNLOAD_DIR=downloads
 
 ## Запуск в разработке
 
-GUI:
+### Windows
+
+GUI (без консоли):
 
 ```powershell
-.\venv\Scripts\pythonw.exe .\src\app.py
+.\src\windows\run.ps1
+# либо напрямую: .\venv\Scripts\pythonw.exe .\src\app.py
 ```
 
 Если нужен stderr/stdout:
@@ -56,10 +79,19 @@ GUI:
 .\venv\Scripts\python.exe .\src\app.py
 ```
 
-CLI fallback:
+### Ubuntu/Linux
 
-```powershell
-.\venv\Scripts\python.exe .\src\dl.py "https://t.me/c/2436145883/51"
+GUI:
+
+```bash
+./src/ubuntu/run.sh
+# либо напрямую: ./venv/bin/python src/app.py
+```
+
+### CLI fallback (обе ОС)
+
+```bash
+python src/dl.py "https://t.me/c/2436145883/51"
 ```
 
 ## Первый вход в Telegram
@@ -67,24 +99,34 @@ CLI fallback:
 GUI пока не делает первичную авторизацию.  
 Если `my_session.session` ещё нет, один раз создай его через CLI:
 
-```powershell
-.\venv\Scripts\python.exe .\src\dl.py "https://t.me/c/1234567890/123"
+```bash
+# Windows: .\venv\Scripts\python.exe .\src\dl.py "..."
+# Linux:   ./venv/bin/python src/dl.py "..."
+python src/dl.py "https://t.me/c/1234567890/123"
 ```
 
 После этого можно пользоваться только GUI.
 
 ## Сборка
 
+Windows:
+
 ```powershell
-.\src\build.ps1
+.\src\windows\build.ps1
+```
+
+Ubuntu/Linux:
+
+```bash
+./src/ubuntu/build.sh
 ```
 
 Результат:
 
-- `dist\tg-downloader.exe`
-- `dist\.env`
-- `dist\settings.json`
-- `dist\*.session`
+- `dist/tg-downloader.exe` (Windows) или `dist/tg-downloader` (Linux, ELF)
+- `dist/.env`
+- `dist/settings.json`
+- `dist/*.session`
 
 То есть исходники живут в `src`, а build-артефакты и runtime-конфиги лежат уровнем выше.
 

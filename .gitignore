@@ -11,3 +11,7 @@ __pycache__/
 # Runtime artifacts / output
 downloads/
 *.log
+
+# Virtualenv / IDE
+venv/
+.idea/

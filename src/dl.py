@@ -92,7 +92,12 @@ def main() -> int:
 
     print(f"Папка загрузки: {request.download_dir}")
 
-    result = download_media(config, request, event_callback=cli_event_printer)
+    result = download_media(
+        config,
+        request,
+        event_callback=cli_event_printer,
+        allow_interactive_login=True,
+    )
     files = result.get("files") or [
         {"file_path": result["file_path"], "file_name": result["file_name"]}
     ]
